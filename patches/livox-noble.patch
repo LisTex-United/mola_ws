@@ -1,0 +1,47 @@
+From 539b79aa1dc739e5a7095b094abf12c48db083bb Mon Sep 17 00:00:00 2001
+From: pbrandschutz <peter.brandstetter@rosenbauer.com>
+Date: Mon, 18 Aug 2025 16:24:52 +0200
+Subject: [PATCH] Fix GCC 13 build issues (cstdint include, char8_t warning)
+
+---
+ sdk_core/comm/define.h                 | 1 +
+ sdk_core/logger_handler/file_manager.h | 1 +
+ sdk_core/parse_cfg_file.h              | 1 +
+ 3 files changed, 3 insertions(+)
+
+diff --git a/sdk_core/comm/define.h b/sdk_core/comm/define.h
+index 66996bf..2de41ff 100644
+--- a/sdk_core/comm/define.h
++++ b/sdk_core/comm/define.h
+@@ -31,6 +31,7 @@
+ #include <functional>
+ #include <vector>
+ #include <atomic>
++#include <cstdint>
+ 
+ #include "livox_lidar_def.h"
+ 
+diff --git a/sdk_core/logger_handler/file_manager.h b/sdk_core/logger_handler/file_manager.h
+index 242a431..14cd76a 100644
+--- a/sdk_core/logger_handler/file_manager.h
++++ b/sdk_core/logger_handler/file_manager.h
+@@ -28,6 +28,7 @@
+ #include <string>
+ #include <vector>
+ #include <map>
++#include <cstdint>
+ 
+ namespace livox {
+ namespace lidar {
+diff --git a/sdk_core/parse_cfg_file.h b/sdk_core/parse_cfg_file.h
+index 35b9541..d814f9e 100644
+--- a/sdk_core/parse_cfg_file.h
++++ b/sdk_core/parse_cfg_file.h
+@@ -37,6 +37,7 @@
+ #include <string>
+ #include <memory>
+ #include <vector>
++#include <cstdint>
+ 
+ namespace livox {
+ namespace lidar {

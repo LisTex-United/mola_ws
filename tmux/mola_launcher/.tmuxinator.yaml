@@ -1,0 +1,29 @@
+name: mola_launcher
+root: ~/cobot_demo
+
+pre_window: ./container shell && fastdds shm clean
+
+windows:
+  - simulator:
+      layout: main-vertical
+      panes:
+        -
+        # # mola mapping live
+        # - tmux/mola_launcher/run_mola.sh live
+        # # 'ros2 service call /map_save mola_msgs/srv/MapSave "map_path: /tmp/my_full_map"'
+
+        # mola mapping rosbag
+        # ros2 bag record -o labapt_bag /livox/lidar /vectornav/imu /tf /tf_static /basenav_t/odom
+        - tmux/mola_launcher/run_mola.sh rosbag /home/ros/cobot_demo/labapt_bag/labapt_bag_0.mcap /home/ros/cobot_demo/labapt
+        # - sm2mm -i labapt.simplemap -o labapt_voxel_grid.mm -p src/cobot/config/mola/sm2mm_bonxai_voxelmap_gridmap_no_deskew.yaml --externals-dir labapt_Images
+
+# use_namespace:=True namespace:=basenav_t/mola
+# - USE_GNSS=false LC_MAX_SENSOR_RANGE=20 LC_RANGE_MAX=20.0 SUBMAP_MIN_ABS_LENGTH=15 SUBMAP_MAX_ABS_LENGTH=80 SUBMAP_MAX_RELATIVE_LENGTH=0.25 MAX_NUMBER_LC=500 MAX_LC_PER_SUBMAP=4 LC_MIN_ICP_QUALITY=0.60 MOLA_MAX_ICP_ITERATIONS=200 LC_VOXEL_RESOLUTION=0.5 mola-sm-lc-cli --pipeline src/cobot/config/mola/loop-closure-lidar3d-gicp.yaml -i labapt.simplemap -o labapt_opt.simplemap
+
+
+## to get vectormap
+# - launch python3 save_mola_map.py --out labapt_gridmap.npz
+# - then, ros2 launch mrpt_map_server mrpt_map_server.launch.py mm_file:=labapt_voxel_grid.mm
+# - once npz built, then to verify, python3 show_mola_map.py labapt_gridmap.npz
+# - then finally, python3 save_vectormap_from_npz.py labapt_gridmap.npz LabApt.vectormap.txt
+# - then transfer to amrl_maps, then do ./utility_scripts/txt_to_json LabApt/LabApt.vectormap.txt > LabApt/LabApt.vectormap.json

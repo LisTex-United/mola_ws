@@ -1,0 +1,246 @@
+#!/bin/bash
+
+#set -e
+#set -x
+
+ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
+_GID=$(id -g)
+_UID=$(id -u)
+_UNAME=$(id -un)
+
+USAGE="$0 [command: build|start|stop|restart|shell|cmd] [--name container_name]"
+
+# Initialize variables
+DOCKER_COMMAND=""
+CONTAINER_NAME=""
+CMD_TO_RUN=""
+HOST_FLAGS=""
+BUILD_NO_CACHE=0
+
+# Check if we're on a Jetson
+ISJETSON=0
+if command -v nvpmodel &> /dev/null; then
+    #echo "This is likely a NVIDIA Jetson device."
+    ISJETSON=1
+    HOST_FLAGS+=" --runtime nvidia --privileged --ipc host --pid host --cap-add SYS_PTRACE "
+else
+    echo ''
+    #echo "This does not appear to be a NVIDIA Jetson device (nvpmodel not found)."
+fi
+
+DOCKER_COMMAND=$1
+if [ -z "$DOCKER_COMMAND" ]; then
+  echo "Please specify a command."
+  echo $USAGE
+  exit
+fi
+
+# Parse arguments
+shift 1  # Remove the command
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --name|-n)
+      CONTAINER_NAME="$2"
+      shift 2
+      ;;
+    --no-cache|--nocache)
+      BUILD_NO_CACHE=1
+      shift 1
+      ;;
+    *)
+      # For cmd command, remaining args are the command to execute
+      if [ "$DOCKER_COMMAND" = "cmd" ]; then
+        COMMAND_TO_EXEC="$*"
+        break
+      else
+        echo "Unknown argument: $1"
+        echo $USAGE
+        exit 1
+      fi
+      ;;
+  esac
+done
+
+CONTAINER_NAME_FILE=$ROOT/config/name
+
+# If no custom name provided via command line, try to load from file
+if [ -z "$CONTAINER_NAME" ]; then
+  if test -f "$CONTAINER_NAME_FILE"; then
+    CONTAINER_NAME="$(cat $CONTAINER_NAME_FILE)"
+    # echo "Container name loaded from $CONTAINER_NAME_FILE: $CONTAINER_NAME"
+  fi
+fi
+
+if [ -z "$CONTAINER_NAME" ]; then
+  echo "Please specify a container name."
+  echo $USAGE
+  exit
+fi
+if [[ ! -f $CONTAINER_NAME_FILE ]]; then
+  echo $CONTAINER_NAME > $CONTAINER_NAME_FILE
+fi
+
+CONTAINER_FILE=$ROOT/docker/Dockerfile
+_DISPLAY="${DISPLAY-:0}"
+
+RUNNING_CONTAINER=$(docker container ls -q --filter name=$CONTAINER_NAME)
+
+EXEC="/bin/bash -l"
+MOUNT_DATA=""
+while read -r line; do
+    MOUNT_DATA="${MOUNT_DATA} $(eval echo -e "$line")"
+done < "$ROOT/config/mounts"
+PORT_DATA=""
+while read -r line; do
+    PORT_DATA="${PORT_DATA} $(eval echo -e "$line")"
+done < "$ROOT/config/ports"
+# host-specific setup
+case "$(uname -s)" in
+   Darwin)
+     echo 'Mac OS X'
+     ;;
+   Linux)
+     HOST_FLAGS+="--gpus all"
+     HOST_EXEC=$EXEC
+     ;;
+   CYGWIN*|MINGW32*|MSYS*|MINGW*)
+     echo 'MS Windows'
+     ;;
+   *)
+     echo 'Other OS'
+     ;;
+esac
+
+dockerbuild() {
+  echo "Building container $CONTAINER_NAME from $CONTAINER_FILE with args:"
+  echo "  GID: $_GID"
+  echo "  UID: $_UID"
+  echo "  UNAME: $_UNAME"
+  echo "  ROOT: $ROOT"
+  echo "  ISJETSON: $ISJETSON"
+  local no_cache_flag=""
+  if [ $BUILD_NO_CACHE -eq 1 ]; then
+    echo "  NO_CACHE: enabled"
+    no_cache_flag="--no-cache"
+  fi
+  docker build \
+    --build-arg gid=$_GID \
+    --build-arg uid=$_UID \
+    --build-arg username=$_UNAME \
+    -t $CONTAINER_NAME \
+    -f docker/Dockerfile $ROOT \
+    --progress=plain \
+    $no_cache_flag
+}
+dockerprune() {
+  docker image prune -f
+}
+dockerrun() {
+  # Retry docker run up to 3 times to avoid race when multiple processes try to
+  # create the same container name concurrently. If another process created
+  # the container between attempts, consider that a success.
+  local max_attempts=5
+  local attempt=1
+  while true; do
+    if docker run --rm \
+      $HOST_FLAGS \
+      $MOUNT_DATA \
+      $PORT_DATA \
+      --ulimit nofile=65536:65536 \
+      -e DISPLAY=$_DISPLAY \
+      -it -d --name=$CONTAINER_NAME $CONTAINER_NAME $HOST_EXEC; then
+      # started successfully
+      RUNNING_CONTAINER=$(docker container ls -q --filter name=$CONTAINER_NAME)
+      break
+    else
+      rc=$?
+      # Check if container exists now (another parallel process started it)
+      RUNNING_CONTAINER=$(docker container ls -q --filter name=$CONTAINER_NAME)
+      if [[ ! -z "$RUNNING_CONTAINER" ]]; then
+        echo "Container $CONTAINER_NAME is already running (detected after failed run)."
+        break
+      fi
+      if [ $attempt -ge $max_attempts ]; then
+        echo "Failed to start container $CONTAINER_NAME after $attempt attempts."
+        return $rc
+      fi
+      echo "Attempt $attempt to start $CONTAINER_NAME failed; retrying..."
+      attempt=$((attempt+1))
+      sleep 5
+    fi
+  done
+  echo "Container $CONTAINER_NAME is running with ID $RUNNING_CONTAINER"
+}
+dockerstop() {
+  [[ ! -z "$RUNNING_CONTAINER" ]] && docker stop $RUNNING_CONTAINER || echo "$CONTAINER_NAME is not running"
+}
+dockershell() {
+  docker exec -it $RUNNING_CONTAINER $EXEC
+}
+dockercmd() {
+  RUNNING_CONTAINER=$(docker container ls -q --filter name=$CONTAINER_NAME)
+  local tty_flags="-i"
+  if [ -t 0 ]; then
+    tty_flags="-it"
+  fi
+  docker exec $tty_flags $RUNNING_CONTAINER /bin/bash -l -c "$@"
+}
+
+case $DOCKER_COMMAND in
+  build)
+    dockerbuild
+    dockerprune
+    dockerstop
+    dockerrun
+    ;;
+  prune)
+    dockerprune
+    ;;
+  start)
+    dockerrun
+    ;;
+  stop)
+    if [[ ! -z "$RUNNING_CONTAINER" ]]; then
+      docker stop $RUNNING_CONTAINER
+      docker rm $RUNNING_CONTAINER
+    else
+      echo "$CONTAINER_NAME is not running"
+      # Check if there's a stopped container with the same name and remove it
+      STOPPED_CONTAINER=$(docker container ls -aq --filter name=$CONTAINER_NAME)
+      if [[ ! -z "$STOPPED_CONTAINER" ]]; then
+        echo "Removing stopped container $CONTAINER_NAME"
+        docker rm $STOPPED_CONTAINER
+      fi
+    fi
+    ;;
+  restart)
+    dockerstop
+    RUNNING_CONTAINER=$(docker container ls -q --filter name=$CONTAINER_NAME)
+    dockerrun
+    ;;
+  shell)
+    [[ ! -z "$RUNNING_CONTAINER" ]] || dockerrun
+    RUNNING_CONTAINER=$(docker container ls -q --filter name=$CONTAINER_NAME)
+    dockershell
+    ;;
+  cmd)
+    # Command was already parsed above
+    if [ -z "$COMMAND_TO_EXEC" ]; then
+      echo "Please specify a command to execute."
+      echo "Usage: $0 cmd [--name container_name] 'command'"
+      exit 1
+    fi
+    dockercmd "$COMMAND_TO_EXEC"
+    ;;
+  rm)
+    dockerstop
+    docker rmi $CONTAINER_NAME || echo "Image $CONTAINER_NAME does not exist"
+    ;;
+   *)
+     echo Unknown Command $DOCKER_COMMAND
+     # Display usage
+     echo $USAGE
+     exit 1
+     ;;
+esac
+
