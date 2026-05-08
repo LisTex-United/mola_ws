@@ -147,7 +147,7 @@ RUN echo "export PATH=/home/${USERNAME}/.local/bin/:${PATH}" >> /home/${USERNAME
     echo "export LANG=C.UTF-8" >> /home/${USERNAME}/.bash_profile && \
     echo "alias killros2='killall -9 ros2 _ros2_daemon rviz2 mola-cli'" >> /home/${USERNAME}/.bash_profile && \
     echo "source \"/opt/ros/${ROS_DISTRO}/setup.bash\" --" >> /home/${USERNAME}/.bash_profile && \
-    echo "source \"/home/${USERNAME}/mola/install/setup.bash\" --" >> /home/${USERNAME}/.bash_profile && \
+    echo "source \"/home/${USERNAME}/mola_ws/install/setup.bash\" --" >> /home/${USERNAME}/.bash_profile && \
     echo "export ROS_VERSION=2" >> /home/${USERNAME}/.bash_profile && \
     echo "export FASTDDS_BUILTIN_TRANSPORTS=UDPv4" >> /home/${USERNAME}/.bash_profile && \
     echo "export PS1='\[\e[0;32m\][mola]:\u@\h:\w\$ \[\e[0m\]'" >> /home/${USERNAME}/.bash_profile && \
@@ -167,7 +167,7 @@ RUN sudo chmod -R 777 /home/ros/.cache
 # =============================================================================
 # System Updates and Cleanup
 # =============================================================================
-RUN echo "cd /home/${USERNAME}/mola" | sudo tee -a /home/${USERNAME}/.bash_profile
+RUN echo "cd /home/${USERNAME}/mola_ws" | sudo tee -a /home/${USERNAME}/.bash_profile
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get autoremove -y && sudo apt-get autoclean -y && sudo apt-get clean -y

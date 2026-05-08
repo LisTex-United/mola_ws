@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Usage: ./run_mola.sh [rosbag|reloc|live] [bag_path] [map_base_path]
 #   rosbag: Offline mapping from rosbag
-#     bag_path: Path to input rosbag file (default: /home/ros/cobot_demo/labapt_bag/labapt_bag_0.mcap)
-#     map_base_path: Base path for output maps (default: /home/ros/cobot_demo/labapt)
+#     bag_path: Path to input rosbag file (default: /home/ros/mola_ws/labapt_bag/labapt_bag_0.mcap)
+#     map_base_path: Base path for output maps (default: /home/ros/mola_ws/labapt)
 #   reloc: Live relocalization from ROS2
 #   live: Live mapping from ROS2
 
@@ -10,7 +10,14 @@ set -euo pipefail
 
 MODE="${1:-reloc}"
 
-export MOLA_CONFIG_PREFIX=/home/ros/cobot_demo/src/cobot/config/mola
+# Source workspace environment if not already sourced
+if [ -f "$(dirname "$0")/../../install/setup.bash" ]; then
+  set +u
+  source "$(dirname "$0")/../../install/setup.bash"
+  set -u
+fi
+
+export MOLA_CONFIG_PREFIX=/home/ros/mola_ws/src/mola/config/mola
 export MOLA_ODOMETRY_PIPELINE_YAML=$MOLA_CONFIG_PREFIX/lidar3d-gicp-indoor.yaml
 export MOLA_DESKEW_METHOD=MotionCompensationMethod::IMU
 export MOLA_LIDAR_TOPIC=/livox/lidar
@@ -59,8 +66,8 @@ export MOLA_DECIMATED_POINTS_ICP=4000
 
 case "$MODE" in
   rosbag)
-    BAG_PATH="${2:-/home/ros/cobot_demo/labapt_bag/labapt_bag_0.mcap}"
-    MAP_BASE="${3:-/home/ros/cobot_demo/labapt}"
+    BAG_PATH="${2:-/home/ros/mola_ws/labapt_bag/labapt_bag_0.mcap}"
+    MAP_BASE="${3:-/home/ros/mola_ws/labapt}"
 
     export MOLA_INPUT_ROSBAG2="$BAG_PATH"
     export MOLA_SAVE_MM="${MAP_BASE}.mm"

@@ -49,7 +49,7 @@ Then load your map:
 
 ```bash
 ros2 service call /map_load mola_msgs/srv/MapLoad \
-  "map_path: /home/ros/cobot_demo/labapt"
+  "map_path: /home/ros/mola_ws/labapt"
 ```
 
 > Set the initial pose in the MOLA GUI or via `/mola_slam/initialpose`.
@@ -64,15 +64,15 @@ Save the map when done:
 
 ```bash
 ros2 service call /map_save mola_msgs/srv/MapSave \
-  "map_path: /home/ros/cobot_demo/my_map"
+  "map_path: /home/ros/mola_ws/my_map"
 ```
 
 #### Mapping mode from a rosbag
 
 ```bash
 ./tmux/mola_launcher/run_mola.sh rosbag \
-  /home/ros/cobot_demo/labapt_bag/labapt_bag_0.mcap \
-  /home/ros/cobot_demo/labapt
+  /home/ros/mola_ws/labapt_bag/labapt_bag_0.mcap \
+  /home/ros/mola_ws/labapt
 ```
 
 ---
@@ -82,7 +82,7 @@ ros2 service call /map_save mola_msgs/srv/MapSave \
 Inside the container:
 
 ```bash
-cd ~/cobot_demo
+cd ~/mola_ws
 colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
 ```
 
