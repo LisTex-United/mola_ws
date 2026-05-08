@@ -123,7 +123,8 @@ dockerbuild() {
     echo "  NO_CACHE: enabled"
     no_cache_flag="--no-cache"
   fi
-  docker build \
+  DOCKER_BUILDKIT=1 docker build \
+    --network=host \
     --build-arg gid=$_GID \
     --build-arg uid=$_UID \
     --build-arg username=$_UNAME \

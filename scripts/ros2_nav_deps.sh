@@ -8,7 +8,7 @@
 set -e  # Exit on any error
 set -x  # Print commands as they execute
 
-ROS_DISTRO=jazzy
+ROS_DISTRO=humble
 
 apt-get update
 

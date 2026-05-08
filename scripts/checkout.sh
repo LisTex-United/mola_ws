@@ -22,9 +22,16 @@ clone_or_update() {
     else
         echo "[clone]  $dest"
         if [ -n "$tag" ]; then
-            git clone --depth=1 --branch "$tag" "$url" "$dest"
+            # Try shallow clone with --branch (works for tags/branches)
+            if git clone --depth=1 --branch "$tag" "$url" "$dest" 2>/dev/null; then
+                :
+            else
+                # Fallback to full clone and checkout (required for SHAs)
+                git clone "$url" "$dest" --quiet
+                git -C "$dest" checkout "$tag" --quiet
+            fi
         else
-            git clone --depth=1 "$url" "$dest"
+            git clone --depth=1 "$url" "$dest" --quiet
         fi
     fi
 }
@@ -49,7 +56,7 @@ clone_or_update \
 clone_or_update \
     "https://github.com/MOLAorg/mola.git" \
     "$SRC/mola" \
-    "9d744658f2c6c82d10744d26bf5a00c5e3250941"
+    "2.2.1"
 
 # mola_common
 clone_or_update \

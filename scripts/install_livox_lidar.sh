@@ -16,7 +16,7 @@ git clone https://github.com/Livox-SDK/Livox-SDK2.git
 
 # Apply patch for Ubuntu 24.04 / GCC 13 compatibility
 cd Livox-SDK2
-patch -p1 -i /tmp/livox-noble.patch
+patch -p1 -i /tmp/livox-patch.patch
 
 # Build and install the SDK
 mkdir build

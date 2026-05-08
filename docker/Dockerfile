@@ -1,8 +1,8 @@
-ARG BASE_IMAGE=nvcr.io/nvidia/cuda:13.0.0-devel-ubuntu24.04
+ARG BASE_IMAGE=nvcr.io/nvidia/l4t-jetpack:r36.4.0
 FROM ${BASE_IMAGE}
 
 ENV DEBIAN_FRONTEND=noninteractive
-ARG ros_distro=jazzy
+ARG ros_distro=humble
 ARG gid
 ARG uid
 ARG username
@@ -32,19 +32,16 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     software-properties-common
 
 # =============================================================================
-# ROS 2 Jazzy
+# ROS 2 Humble
 # =============================================================================
-RUN set -eux; \
-    ROS_APT_VER="$(curl -s https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest \
-    | grep -F tag_name | awk -F\" '{print $4}')"; \
-    curl -L -o /tmp/ros2-apt-source.deb \
-    "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${ROS_APT_VER}/ros2-apt-source_${ROS_APT_VER}.$(. /etc/os-release && echo ${UBUNTU_CODENAME:-noble})_all.deb"; \
-    dpkg -i /tmp/ros2-apt-source.deb; rm /tmp/ros2-apt-source.deb
-
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y software-properties-common curl && \
+    add-apt-repository universe && \
+    curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key -o /usr/share/keyrings/ros-archive-keyring.gpg && \
+    echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu $(. /etc/os-release && echo $UBUNTU_CODENAME) main" | tee /etc/apt/sources.list.d/ros2.list > /dev/null && \
     apt-get update && apt-get install -y --no-install-recommends \
-    ros-jazzy-desktop \
+    ros-humble-desktop \
     ros-dev-tools
 
 # Initialize rosdep
@@ -57,17 +54,10 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     /tmp/ros2_nav_deps.sh && rm /tmp/ros2_nav_deps.sh
 
-# =============================================================================
-# OpenGL / display libraries (needed for MOLA/MRPT 3D GUI)
-# =============================================================================
+# OpenGL / display libraries are already included in l4t-jetpack
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && apt-get install -y \
-    libegl1 \
-    libgles2 \
-    libglvnd-dev \
-    libgl1-mesa-dev \
-    libgl1-mesa-dri \
     mesa-utils
 
 # =============================================================================
@@ -87,7 +77,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 # Livox SDK2 (required by livox_ros_driver2)
 # Externally tracked — DO NOT chain commands with && in .sh -> silent failures
 # =============================================================================
-COPY patches/livox-noble.patch /tmp/livox-noble.patch
+COPY patches/livox-noble.patch /tmp/livox-patch.patch
 COPY scripts/install_livox_lidar.sh /tmp/install_livox_lidar.sh
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -95,7 +85,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 # =============================================================================
 # GTSAM (required by mola_state_estimation_smoother)
-# No apt package for Ubuntu 24.04 noble — build from source
 # =============================================================================
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -113,6 +102,7 @@ RUN --mount=type=cache,target=/root/.cache/gtsam,sharing=locked \
     cmake --install /tmp/gtsam/build && \
     rm -rf /tmp/gtsam
 
+# =============================================================================
 # Container identity
 ENV CONTAINER_NAME=mola
 
@@ -161,8 +151,8 @@ USER $username
 ENV HOME=/home/$username
 WORKDIR /home/$username
 
-RUN mkdir -p /home/ros/.cache
-RUN sudo chmod -R 777 /home/ros/.cache
+RUN mkdir -p /home/${USERNAME}/.cache
+RUN sudo chmod -R 777 /home/${USERNAME}/.cache
 
 # =============================================================================
 # System Updates and Cleanup
