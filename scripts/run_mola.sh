@@ -17,7 +17,7 @@ if [ -f "$(dirname "$0")/../../install/setup.bash" ]; then
   set -u
 fi
 
-export MOLA_CONFIG_PREFIX=/home/ros/mola_ws/src/mola/config/mola
+export MOLA_CONFIG_PREFIX=/home/ros/mola_ws/params
 export MOLA_ODOMETRY_PIPELINE_YAML=$MOLA_CONFIG_PREFIX/lidar3d-gicp-indoor.yaml
 export MOLA_DESKEW_METHOD=MotionCompensationMethod::IMU
 export MOLA_LIDAR_TOPIC=/livox/lidar

@@ -1,0 +1,12 @@
+name: localization
+root: ~/mola_ws
+
+pre_window: ./container shell && fastdds shm clean
+
+windows:
+  - simulator:
+      layout: main-vertical
+      panes:
+        -
+        - ros2 launch livox_ros_driver2 msg_MID360_launch.py publish_freq:=20.0 frame_id:=livox_frame xfer_format:=0
+        - ./scripts/run_mola.sh reloc

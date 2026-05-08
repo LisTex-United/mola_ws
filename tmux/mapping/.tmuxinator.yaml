@@ -1,5 +1,5 @@
-name: mola_launcher
-root: ~/cobot_demo
+name: mapping
+root: ~/mola_ws
 
 pre_window: ./container shell && fastdds shm clean
 
@@ -7,14 +7,16 @@ windows:
   - simulator:
       layout: main-vertical
       panes:
-        -
-        # # mola mapping live
-        # - tmux/mola_launcher/run_mola.sh live
-        # # 'ros2 service call /map_save mola_msgs/srv/MapSave "map_path: /tmp/my_full_map"'
+        - 
+        - ros2 launch livox_ros_driver2 msg_MID360_launch.py publish_freq:=20.0 frame_id:=livox_frame xfer_format:=0
+
+        # mola mapping live
+        - ./scripts/run_mola.sh live
+        # 'ros2 service call /map_save mola_msgs/srv/MapSave "map_path: /tmp/my_full_map"'
 
         # mola mapping rosbag
         # ros2 bag record -o labapt_bag /livox/lidar /vectornav/imu /tf /tf_static /basenav_t/odom
-        - tmux/mola_launcher/run_mola.sh rosbag /home/ros/cobot_demo/labapt_bag/labapt_bag_0.mcap /home/ros/cobot_demo/labapt
+        # - ./scripts/run_mola.sh rosbag /home/ros/mola_ws/labapt_bag/labapt_bag_0.mcap /home/ros/mola_ws/labapt
         # - sm2mm -i labapt.simplemap -o labapt_voxel_grid.mm -p src/cobot/config/mola/sm2mm_bonxai_voxelmap_gridmap_no_deskew.yaml --externals-dir labapt_Images
 
 # use_namespace:=True namespace:=basenav_t/mola
