@@ -1,0 +1,7 @@
+image: ahg_jun_8.pgm
+resolution: 0.080000
+origin: [-24.160000, -18.400000, 0.000000]
+negate: 0
+occupied_thresh: 0.650
+free_thresh: 0.250
+mode: trinary

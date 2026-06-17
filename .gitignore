@@ -12,9 +12,14 @@ external
 .pydeps
 debug/
 *_bag
+*.bag
+*.mcap
+*.db3
 *.pdf
 *.gv
 *.png
 labapt*
 LabApt*
 mola_temp/
+__pycache__/
+._*

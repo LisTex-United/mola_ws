@@ -1,0 +1,7 @@
+image: ahg_jun_3_straight.pgm
+resolution: 0.080000
+origin: [-16.959999, -21.119999, 0.000000]
+negate: 0
+occupied_thresh: 0.650
+free_thresh: 0.250
+mode: trinary

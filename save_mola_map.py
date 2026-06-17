@@ -5,8 +5,16 @@ import math
 
 import numpy as np
 import rclpy
-from rclpy.node import Node
 from nav_msgs.msg import OccupancyGrid
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
+
+MAP_TOPIC_QOS = QoSProfile(
+    depth=1,
+    reliability=ReliabilityPolicy.RELIABLE,
+    durability=DurabilityPolicy.TRANSIENT_LOCAL,
+    history=HistoryPolicy.KEEP_LAST,
+)
 
 
 def quat_to_yaw(q):
@@ -25,7 +33,7 @@ class GridmapSaver(Node):
         super().__init__("gridmap_saver")
         self.out_file = out_file
         self.sub = self.create_subscription(
-            OccupancyGrid, topic, self.cb, 10
+            OccupancyGrid, topic, self.cb, qos_profile=MAP_TOPIC_QOS
         )
         self.get_logger().info(f"Waiting for OccupancyGrid on '{topic}'...")
 

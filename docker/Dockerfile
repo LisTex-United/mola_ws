@@ -1,5 +1,6 @@
 ARG BASE_IMAGE=nvcr.io/nvidia/l4t-jetpack:r36.4.0
 FROM ${BASE_IMAGE}
+ARG TARGETARCH
 
 ENV DEBIAN_FRONTEND=noninteractive
 ARG ros_distro=humble
@@ -69,9 +70,25 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     fastdds-tools \
     lsof \
     libglfw3-dev \
+    libfreeglut3-dev \
     xorg-dev \
     libcli11-dev \
     tmux
+
+# =============================================================================
+# WebViz (web-based robot visualization) dependencies
+# qtbase5-dev, libqt5websockets5-dev, liblua5.1-0-dev, libgoogle-glog-dev,
+# libgflags-dev, libgtest-dev
+# =============================================================================
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y \
+    qtbase5-dev \
+    libqt5websockets5-dev \
+    liblua5.1-0-dev \
+    libgoogle-glog-dev \
+    libgflags-dev \
+    libgtest-dev
 
 # =============================================================================
 # Livox SDK2 (required by livox_ros_driver2)
@@ -142,7 +159,10 @@ RUN echo "export PATH=/home/${USERNAME}/.local/bin/:${PATH}" >> /home/${USERNAME
     echo "export FASTDDS_BUILTIN_TRANSPORTS=UDPv4" >> /home/${USERNAME}/.bash_profile && \
     echo "export PS1='\[\e[0;32m\][mola]:\u@\h:\w\$ \[\e[0m\]'" >> /home/${USERNAME}/.bash_profile && \
     echo "export LD_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu:/lib/aarch64-linux-gnu:\$LD_LIBRARY_PATH" >> /home/${USERNAME}/.bash_profile && \
-    echo "export CMAKE_ARGS='-Wno-dev'" >> /home/${USERNAME}/.bash_profile
+    echo "export CMAKE_ARGS='-Wno-dev'" >> /home/${USERNAME}/.bash_profile && \
+    echo "alias vncstart='vnc start'" >> /home/${USERNAME}/.bash_profile && \
+    echo "alias vncstop='vnc stop'" >> /home/${USERNAME}/.bash_profile && \
+    echo "export VGL_DISPLAY=/dev/dri/card0" >> /home/${USERNAME}/.bash_profile
 
 # =============================================================================
 # Switch to User Context
@@ -153,6 +173,56 @@ WORKDIR /home/$username
 
 RUN mkdir -p /home/${USERNAME}/.cache
 RUN sudo chmod -R 777 /home/${USERNAME}/.cache
+
+# Disable XFCE screen locking (VNC already has its own password auth)
+RUN mkdir -p /home/${USERNAME}/.config/xfce4/xfconf/xfce-perchannel-xml && \
+    printf '%s\n' \
+    '<?xml version="1.0" encoding="UTF-8"?>' \
+    '<channel name="xfce4-screensaver" version="1.0">' \
+    '  <property name="lock" type="bool" value="false"/>' \
+    '  <property name="saver" type="bool" value="false"/>' \
+    '  <property name="enabled" type="bool" value="false"/>' \
+    '</channel>' \
+    > /home/${USERNAME}/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-screensaver.xml && \
+    chown -R ${UID}:${GID} /home/${USERNAME}/.config
+
+# =============================================================================
+# TurboVNC + VirtualGL (remote GUI access)
+# =============================================================================
+USER root
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update && apt-get install -y \
+    xfce4 \
+    xfce4-goodies \
+    dbus-x11 \
+    libxtst6 \
+    libglu1-mesa \
+    libegl1 \
+    libglx-mesa0 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install VirtualGL
+RUN wget -q https://github.com/VirtualGL/virtualgl/releases/download/3.1.2/virtualgl_3.1.2_${TARGETARCH}.deb -O /tmp/virtualgl.deb && \
+    apt-get install -y /tmp/virtualgl.deb && \
+    rm /tmp/virtualgl.deb
+
+# Install TurboVNC
+RUN wget -q https://github.com/TurboVNC/turbovnc/releases/download/3.2.1/turbovnc_3.2.1_${TARGETARCH}.deb -O /tmp/turbovnc.deb && \
+    apt-get install -y /tmp/turbovnc.deb && \
+    rm /tmp/turbovnc.deb && \
+    ln -sf /opt/TurboVNC/bin/* /usr/local/bin/
+
+# Add user to vglusers group for VirtualGL GPU access
+RUN groupadd -f vglusers && usermod -aG vglusers ${USERNAME}
+
+# Copy VNC startup script
+COPY scripts/vnc /usr/local/bin/vnc
+RUN chmod a+rx /usr/local/bin/vnc
+
+# Switch back to user
+USER $username
 
 # =============================================================================
 # System Updates and Cleanup

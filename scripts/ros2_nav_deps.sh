@@ -48,10 +48,13 @@ apt-get install -y --no-install-recommends \
 apt-get install -y \
   ros-dev-tools \
   ros-$ROS_DISTRO-nav-msgs \
+  ros-$ROS_DISTRO-gps-msgs \
+  ros-$ROS_DISTRO-geographic-msgs \
   ros-$ROS_DISTRO-rviz2 \
   ros-$ROS_DISTRO-rosbag2-storage-mcap \
   ros-$ROS_DISTRO-diagnostic-updater \
-  ros-$ROS_DISTRO-foxglove-bridge
+  ros-$ROS_DISTRO-foxglove-bridge \
+  ros-$ROS_DISTRO-nav2-map-server
 
 # =============================================================================
 # Python / colcon tools

@@ -1,0 +1,138 @@
+#!/bin/bash
+# VNC startup script for TurboVNC + VirtualGL inside Docker
+# Usage: vnc [start|stop|status|passwd] [options]
+
+set -e
+
+VNC_PORT=${VNC_PORT:-5901}
+DISPLAY_NUM=${DISPLAY_NUM:-:1}
+RESOLUTION=${RESOLUTION:-1920x1080}
+DEPTH=${DEPTH:-24}
+
+usage() {
+    echo "Usage: vnc <command> [options]"
+    echo ""
+    echo "Commands:"
+    echo "  start              Start TurboVNC server"
+    echo "  stop               Stop TurboVNC server"
+    echo "  status             Show VNC server status"
+    echo "  passwd             Set VNC password"
+    echo ""
+    echo "Options (for start):"
+    echo "  -p PORT            VNC port (default: 5901)"
+    echo "  -d DISPLAY         Display number (default: :1)"
+    echo "  -r RESOLUTION      Screen resolution (default: 1920x1080)"
+    echo "  -depth DEPTH       Color depth (default: 24)"
+    echo ""
+    echo "Examples:"
+    echo "  vnc start -p 5901 -r 1920x1080"
+    echo "  vnc stop"
+    echo "  vnc passwd"
+}
+
+cmd=""
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        start|stop|status|passwd)
+            cmd="$1"
+            shift
+            ;;
+        -p)
+            VNC_PORT="$2"
+            shift 2
+            ;;
+        -d)
+            DISPLAY_NUM="$2"
+            shift 2
+            ;;
+        -r)
+            RESOLUTION="$2"
+            shift 2
+            ;;
+        -depth)
+            DEPTH="$2"
+            shift 2
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1"
+            usage
+            exit 1
+            ;;
+    esac
+done
+
+if [[ -z "$cmd" ]]; then
+    usage
+    exit 1
+fi
+
+# Strip leading colon from display number for vncserver
+DISPLAY_N=${DISPLAY_NUM#:}
+
+case "$cmd" in
+    start)
+        # Ensure VNC config dir exists
+        mkdir -p ~/.vnc
+
+        # Generate xstartup script
+        cat > ~/.vnc/xstartup.turbovnc <<'XSTARTUP'
+#!/bin/bash
+unset SESSION_MANAGER
+unset DBUS_SESSION_BUS_ADDRESS
+
+# Start dbus for XFCE
+if [ -x /etc/init.d/dbus ]; then
+    sudo /etc/init.d/dbus start 2>/dev/null || true
+fi
+
+# Disable XFCE screensaver/lock at runtime
+xfconf-query -c xfce4-screensaver -p /lock/enabled -n -t bool -s false 2>/dev/null || true
+xfconf-query -c xfce4-screensaver -p /saver/enabled -n -t bool -s false 2>/dev/null || true
+xfconf-query -c xfce4-screensaver -p /saver/lock-enabled -n -t bool -s false 2>/dev/null || true
+
+# Start Xfce4 desktop
+exec startxfce4
+XSTARTUP
+        chmod +x ~/.vnc/xstartup.turbovnc
+
+        # Kill any existing server on this display
+        /opt/TurboVNC/bin/vncserver -kill ":$DISPLAY_N" 2>/dev/null || true
+
+        # Start TurboVNC server with explicit xstartup
+        /opt/TurboVNC/bin/vncserver ":$DISPLAY_N" \
+            -geometry "$RESOLUTION" \
+            -depth "$DEPTH" \
+            -rfbport "$VNC_PORT" \
+            -xstartup ~/.vnc/xstartup.turbovnc \
+            -autokill
+
+        echo "TurboVNC started on display :$DISPLAY_N, port $VNC_PORT"
+        echo "Connect with: vncviewer <robot-ip>:$VNC_PORT"
+        ;;
+
+    stop)
+        /opt/TurboVNC/bin/vncserver -kill ":$DISPLAY_N" 2>/dev/null || true
+        echo "TurboVNC stopped on display :$DISPLAY_N"
+        ;;
+
+    status)
+        if pgrep -f "Xvnc.*:$DISPLAY_N" > /dev/null; then
+            echo "TurboVNC is running on display :$DISPLAY_N, port $VNC_PORT"
+        else
+            echo "TurboVNC is not running on display :$DISPLAY_N"
+        fi
+        ;;
+
+    passwd)
+        /opt/TurboVNC/bin/vncpasswd
+        ;;
+
+    *)
+        usage
+        exit 1
+        ;;
+esac

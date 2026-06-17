@@ -1,0 +1,18 @@
+name: tf_domain_bridge
+
+topics:
+  # Master (domain 0) -> MOLA (domain 1): robot joint TFs
+  /tf:
+    type: tf2_msgs/msg/TFMessage
+    from_domain: 0
+    to_domain: 1
+  /tf_static:
+    type: tf2_msgs/msg/TFMessage
+    from_domain: 0
+    to_domain: 1
+    qos:
+      durability: transient_local
+  /robot_description:
+    type: std_msgs/msg/String
+    from_domain: 0
+    to_domain: 1

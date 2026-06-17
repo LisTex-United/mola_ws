@@ -1,0 +1,32 @@
+diff --git a/3rdparty/freeglut/freeglut_gamemode.c b/3rdparty/freeglut/freeglut_gamemode.c
+index bdaa91990..278ff7f20 100644
+--- a/3rdparty/freeglut/freeglut_gamemode.c
++++ b/3rdparty/freeglut/freeglut_gamemode.c
+@@ -7,6 +7,13 @@
+    | Released under BSD License. See details in https://www.mrpt.org/License   |
+    +---------------------------------------------------------------------------+ */
+ 
++#if !defined(_WIN32) && !defined(__CYGWIN__)
++#  ifndef _POSIX_C_SOURCE
++#    define _POSIX_C_SOURCE 199309L
++#  endif
++#  include <time.h> /* struct timespec, nanosleep() */
++#endif
++
+ #include <GL/freeglut.h>
+ #include "freeglut_internal.h"
+ 
+@@ -445,7 +452,12 @@ int FGAPIENTRY glutEnterGameMode( void )
+                | PointerMotionMask,
+                GrabModeAsync, GrabModeAsync,
+                fgStructure.GameMode->Window.Handle, None, CurrentTime) )
+-        usleep( 100 );
++        {
++            struct timespec ts;
++            ts.tv_sec  = 0;
++            ts.tv_nsec = 100 * 1000; /* 100 microseconds */
++            nanosleep( &ts, NULL );
++        }
+ 
+     /*
+      * Change input focus to the new window. This will exit the application

@@ -1,0 +1,19 @@
+diff --git a/3rdparty/CMakeLists.txt b/3rdparty/CMakeLists.txt
+index 7df4407a5..bd97f2366 100644
+--- a/3rdparty/CMakeLists.txt
++++ b/3rdparty/CMakeLists.txt
+@@ -254,6 +254,14 @@ if(CMAKE_MRPT_HAS_OPENGL_GLUT AND NOT CMAKE_MRPT_HAS_OPENGL_GLUT_SYSTEM)
+ 		target_compile_options(mrpt_freeglut PRIVATE
+ 			-fPIC
+ 		)
++
++		# Ensure POSIX/GNU prototypes are visible (e.g. strdup(), nanosleep()).
++		target_compile_definitions(mrpt_freeglut PRIVATE
++			_GNU_SOURCE
++			_BSD_SOURCE
++			_DEFAULT_SOURCE
++			_POSIX_C_SOURCE=200809L
++		)
+ 	endif()
+ 	CHECK_INCLUDE_FILE("sys/time.h" HAVE_SYS_TIME_H)
+ 	CHECK_INCLUDE_FILE("sys/ioctl.h" HAVE_SYS_IOCTL_H)

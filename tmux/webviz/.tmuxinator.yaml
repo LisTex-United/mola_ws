@@ -1,0 +1,13 @@
+name: webviz
+root: /home/booster/Workspace/mola_ws
+
+windows:
+  - webviz:
+      layout: tiled
+      panes:
+        - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; export ROS_DOMAIN_ID=1 && ros2 launch livox_ros_driver2 msg_MID360_launch.py publish_freq:=20.0 frame_id:=livox_frame xfer_format:=0"
+        - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; export ROS_DOMAIN_ID=1 && ros2 launch launch/humanoid_static_tfs.launch.py"
+        - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; export ROS_DOMAIN_ID=1 && ./scripts/imu_restamper.py"
+        - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; ROS_DOMAIN_ID=1 cd /home/booster/mola_ws/src/webviz && ./bin/websocket --config_file=config/webviz_config.lua"
+        - /home/booster/Workspace/mola_ws/container cmd "python3 -m http.server 8008 --directory /home/booster/mola_ws/src/webviz"
+        - /home/booster/Workspace/mola_ws/container cmd "export ROS_DOMAIN_ID=1"

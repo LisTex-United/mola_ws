@@ -1,23 +1,24 @@
 name: mapping
-root: ~/mola_ws
+root: /home/booster/Workspace/mola_ws
 
-pre_window: ./container shell && fastdds shm clean
+on_project_start: /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean"
 
 windows:
   - simulator:
       layout: main-vertical
       panes:
-        - 
-        - ros2 launch livox_ros_driver2 msg_MID360_launch.py publish_freq:=20.0 frame_id:=livox_frame xfer_format:=0
+        -
+        - /home/booster/Workspace/mola_ws/container cmd "ROS_DOMAIN_ID=1 ros2 launch livox_ros_driver2 msg_MID360_launch.py publish_freq:=20.0 frame_id:=livox_frame xfer_format:=0"
+
+        - /home/booster/Workspace/mola_ws/container cmd "ROS_DOMAIN_ID=1 ros2 launch launch/humanoid_static_tfs.launch.py"
 
         # mola mapping live
-        - ./scripts/run_mola.sh live
-        # 'ros2 service call /map_save mola_msgs/srv/MapSave "map_path: /tmp/my_full_map"'
+        - /home/booster/Workspace/mola_ws/container cmd "ROS_DOMAIN_ID=1 ./scripts/run_mola.sh live"
+        # ROS_DOMAIN_ID=1 ros2 service call /map_save mola_msgs/srv/MapSave "map_path: /tmp/my_full_map"
 
         # mola mapping rosbag
         # ros2 bag record -o labapt_bag /livox/lidar /vectornav/imu /tf /tf_static /basenav_t/odom
-        # - ./scripts/run_mola.sh rosbag /home/ros/mola_ws/labapt_bag/labapt_bag_0.mcap /home/ros/mola_ws/labapt
-        # - sm2mm -i labapt.simplemap -o labapt_voxel_grid.mm -p src/cobot/config/mola/sm2mm_bonxai_voxelmap_gridmap_no_deskew.yaml --externals-dir labapt_Images
+        # - /home/booster/Workspace/mola_ws/container cmd "./scripts/run_mola.sh rosbag /home/ros/mola_ws/labapt_bag/labapt_bag_0.mcap /home/ros/mola_ws/labapt"
 
 # use_namespace:=True namespace:=basenav_t/mola
 # - USE_GNSS=false LC_MAX_SENSOR_RANGE=20 LC_RANGE_MAX=20.0 SUBMAP_MIN_ABS_LENGTH=15 SUBMAP_MAX_ABS_LENGTH=80 SUBMAP_MAX_RELATIVE_LENGTH=0.25 MAX_NUMBER_LC=500 MAX_LC_PER_SUBMAP=4 LC_MIN_ICP_QUALITY=0.60 MOLA_MAX_ICP_ITERATIONS=200 LC_VOXEL_RESOLUTION=0.5 mola-sm-lc-cli --pipeline src/cobot/config/mola/loop-closure-lidar3d-gicp.yaml -i labapt.simplemap -o labapt_opt.simplemap

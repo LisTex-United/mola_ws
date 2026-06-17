@@ -13,7 +13,7 @@ params:
   sigma_random_walk_acceleration_angular: ${MOLA_NAVSTATE_SIGMA_RANDOM_WALK_ANGACC|10.0} # [rad/s²]
 
   sigma_relative_pose_linear: 0.5 # [m]
-  sigma_relative_pose_angular: 0.1 # [rad]
+  sigma_relative_pose_angular: ${MOLA_NAVSTATE_SIGMA_REL_POSE_ANG|0.1} # [rad]
 
   sigma_imu_angular_velocity: 0.05 # [rad/s]
 

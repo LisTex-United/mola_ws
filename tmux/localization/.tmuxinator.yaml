@@ -1,12 +1,19 @@
 name: localization
-root: ~/mola_ws
+root: /home/booster/Workspace/mola_ws
 
-pre_window: ./container shell && fastdds shm clean
+# pre_window removed; run fastdds shm clean in each pane command
 
 windows:
   - simulator:
-      layout: main-vertical
+      layout: tiled
       panes:
         -
-        - ros2 launch livox_ros_driver2 msg_MID360_launch.py publish_freq:=20.0 frame_id:=livox_frame xfer_format:=0
-        - ./scripts/run_mola.sh reloc
+        - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; ROS_DOMAIN_ID=1 ros2 launch livox_ros_driver2 msg_MID360_launch.py publish_freq:=10.0 frame_id:=livox_frame xfer_format:=0"
+        - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; ROS_DOMAIN_ID=1 ros2 launch launch/humanoid_static_tfs.launch.py"
+        - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; ROS_DOMAIN_ID=1 ./scripts/run_mola.sh reloc 2>&1 | tee /tmp/mola_reloc.log"
+        - "/home/booster/Workspace/mola_ws/container cmd \"fastdds shm clean; ROS_DOMAIN_ID=1 ros2 service call /map_load mola_msgs/srv/MapLoad 'map_path: /home/booster/mola_ws/maps/ahg'\""
+        # - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; ROS_DOMAIN_ID=1 ./run_localization.sh"
+        - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; ROS_DOMAIN_ID=1 ros2 launch mrpt_map_server mrpt_map_server.launch.py mm_file:=/home/booster/mola_ws/maps/ahg_gridmap.mm"
+        - /home/booster/Workspace/mola_ws/container cmd "fastdds shm clean; ROS_DOMAIN_ID=1 cd /home/booster/Workspace/mola_ws/src/webviz && make && ./bin/websocket --config_file=/home/booster/Workspace/mola_ws/src/webviz/config/webviz_config.lua"
+        - /home/booster/Workspace/mola_ws/container cmd "python3 -m http.server 8008 --directory /home/booster/Workspace/mola_ws/src/webviz"
+        # ROS_DOMAIN_ID=1 ros2 topic pub /mola_slam/initialpose geometry_msgs/PoseWithCovarianceStamped "{header: {frame_id: 'map'}, pose: {pose: {position: {x: 0.0, y: 0.0, z: 0.0}, orientation: {x: 0.0, y: 0.0, z: 0.0, w: 1.0}}, covariance: [0.5, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 0, 0, 0.1]}}" --once
