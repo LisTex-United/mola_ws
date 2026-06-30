@@ -3,6 +3,8 @@
 set -e  # Exit on any error
 set -x  # Print commands as they execute
 
+BUILD_JOBS="${BUILD_JOBS:-2}"
+
 # Check for sudo
 if [ "$EUID" -ne 0 ]; then
   echo "Please run as root"
@@ -22,5 +24,5 @@ patch -p1 -i /tmp/livox-patch.patch
 mkdir build
 cd build
 cmake ..
-make -j
+make -j"${BUILD_JOBS}"
 make install

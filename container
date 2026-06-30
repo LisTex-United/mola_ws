@@ -8,7 +8,7 @@ _GID=$(id -g)
 _UID=$(id -u)
 _UNAME=$(id -un)
 
-USAGE="$0 [command: build|start|stop|restart|shell|cmd] [--name container_name]"
+USAGE="$0 [command: build|start|stop|restart|shell|cmd] [--name container_name] [--jobs build_jobs]"
 
 # Initialize variables
 DOCKER_COMMAND=""
@@ -16,6 +16,7 @@ CONTAINER_NAME=""
 CMD_TO_RUN=""
 HOST_FLAGS=""
 BUILD_NO_CACHE=0
+BUILD_JOBS="${BUILD_JOBS:-2}"
 
 # Check if we're on a Jetson
 ISJETSON=0
@@ -46,6 +47,10 @@ while [[ $# -gt 0 ]]; do
     --no-cache|--nocache)
       BUILD_NO_CACHE=1
       shift 1
+      ;;
+    --jobs|-j)
+      BUILD_JOBS="$2"
+      shift 2
       ;;
     *)
       # For cmd command, remaining args are the command to execute
@@ -87,7 +92,17 @@ RUNNING_CONTAINER=$(docker container ls -q --filter name=$CONTAINER_NAME)
 
 EXEC="/bin/bash -l"
 MOUNT_DATA=""
+is_jetson_mount() {
+  [[ "$1" == *"/tmp/argus_socket"* ]] ||
+  [[ "$1" == *"/usr/lib/aarch64-linux-gnu/tegr"* ]] ||
+  [[ "$1" == *"/dev/nvhost"* ]] ||
+  [[ "$1" == *"/dev/nvmap"* ]]
+}
+
 while read -r line; do
+    if [ "$ISJETSON" -eq 0 ] && is_jetson_mount "$line"; then
+        continue
+    fi
     MOUNT_DATA="${MOUNT_DATA} $(eval echo -e "$line")"
 done < "$ROOT/config/mounts"
 PORT_DATA=""
@@ -100,7 +115,9 @@ case "$(uname -s)" in
      echo 'Mac OS X'
      ;;
    Linux)
-     HOST_FLAGS+="--gpus all"
+     if [ "$ISJETSON" -eq 0 ] && docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q '"nvidia"'; then
+       HOST_FLAGS+=" --gpus all"
+     fi
      HOST_EXEC=$EXEC
      ;;
    CYGWIN*|MINGW32*|MSYS*|MINGW*)
@@ -112,12 +129,17 @@ case "$(uname -s)" in
 esac
 
 dockerbuild() {
+  if ! [[ "$BUILD_JOBS" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Invalid build job count: $BUILD_JOBS"
+    exit 1
+  fi
   echo "Building container $CONTAINER_NAME from $CONTAINER_FILE with args:"
   echo "  GID: $_GID"
   echo "  UID: $_UID"
   echo "  UNAME: $_UNAME"
   echo "  ROOT: $ROOT"
   echo "  ISJETSON: $ISJETSON"
+  echo "  BUILD_JOBS: $BUILD_JOBS"
   local no_cache_flag=""
   if [ $BUILD_NO_CACHE -eq 1 ]; then
     echo "  NO_CACHE: enabled"
@@ -128,6 +150,7 @@ dockerbuild() {
     --build-arg gid=$_GID \
     --build-arg uid=$_UID \
     --build-arg username=$_UNAME \
+    --build-arg build_jobs=$BUILD_JOBS \
     -t $CONTAINER_NAME \
     -f docker/Dockerfile $ROOT \
     --progress=plain \
@@ -189,7 +212,7 @@ dockercmd() {
 
 case $DOCKER_COMMAND in
   build)
-    dockerbuild
+    dockerbuild || exit $?
     dockerprune
     dockerstop
     dockerrun
@@ -244,4 +267,3 @@ case $DOCKER_COMMAND in
      exit 1
      ;;
 esac
-

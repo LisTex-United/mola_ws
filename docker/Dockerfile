@@ -1,5 +1,5 @@
 ARG BASE_IMAGE=nvcr.io/nvidia/l4t-jetpack:r36.4.0
-FROM ${BASE_IMAGE}
+FROM --platform=linux/arm64 ${BASE_IMAGE}
 ARG TARGETARCH
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -70,7 +70,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     fastdds-tools \
     lsof \
     libglfw3-dev \
-    libfreeglut3-dev \
+    freeglut3-dev \
     xorg-dev \
     libcli11-dev \
     tmux
@@ -94,6 +94,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 # Livox SDK2 (required by livox_ros_driver2)
 # Externally tracked — DO NOT chain commands with && in .sh -> silent failures
 # =============================================================================
+ARG build_jobs=2
+ENV BUILD_JOBS=${build_jobs}
 COPY patches/livox-noble.patch /tmp/livox-patch.patch
 COPY scripts/install_livox_lidar.sh /tmp/install_livox_lidar.sh
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
@@ -115,7 +117,7 @@ RUN --mount=type=cache,target=/root/.cache/gtsam,sharing=locked \
       -DGTSAM_BUILD_UNSTABLE=ON \
       -DGTSAM_USE_SYSTEM_EIGEN=ON \
       -DGTSAM_WITH_TBB=OFF && \
-    cmake --build /tmp/gtsam/build -j$(nproc) && \
+    cmake --build /tmp/gtsam/build --parallel "${BUILD_JOBS}" && \
     cmake --install /tmp/gtsam/build && \
     rm -rf /tmp/gtsam
 
@@ -172,7 +174,7 @@ ENV HOME=/home/$username
 WORKDIR /home/$username
 
 RUN mkdir -p /home/${USERNAME}/.cache
-RUN sudo chmod -R 777 /home/${USERNAME}/.cache
+RUN chmod -R 777 /home/${USERNAME}/.cache
 
 # Disable XFCE screen locking (VNC already has its own password auth)
 RUN mkdir -p /home/${USERNAME}/.config/xfce4/xfconf/xfce-perchannel-xml && \
@@ -183,8 +185,7 @@ RUN mkdir -p /home/${USERNAME}/.config/xfce4/xfconf/xfce-perchannel-xml && \
     '  <property name="saver" type="bool" value="false"/>' \
     '  <property name="enabled" type="bool" value="false"/>' \
     '</channel>' \
-    > /home/${USERNAME}/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-screensaver.xml && \
-    chown -R ${UID}:${GID} /home/${USERNAME}/.config
+    > /home/${USERNAME}/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-screensaver.xml
 
 # =============================================================================
 # TurboVNC + VirtualGL (remote GUI access)
@@ -204,12 +205,13 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     && rm -rf /var/lib/apt/lists/*
 
 # Install VirtualGL
-RUN wget -q https://github.com/VirtualGL/virtualgl/releases/download/3.1.2/virtualgl_3.1.2_${TARGETARCH}.deb -O /tmp/virtualgl.deb && \
+ARG DEB_ARCH=arm64
+RUN wget -q https://github.com/VirtualGL/virtualgl/releases/download/3.1.2/virtualgl_3.1.2_${DEB_ARCH}.deb -O /tmp/virtualgl.deb && \
     apt-get install -y /tmp/virtualgl.deb && \
     rm /tmp/virtualgl.deb
 
 # Install TurboVNC
-RUN wget -q https://github.com/TurboVNC/turbovnc/releases/download/3.2.1/turbovnc_3.2.1_${TARGETARCH}.deb -O /tmp/turbovnc.deb && \
+RUN wget -q https://github.com/TurboVNC/turbovnc/releases/download/3.2.1/turbovnc_3.2.1_${DEB_ARCH}.deb -O /tmp/turbovnc.deb && \
     apt-get install -y /tmp/turbovnc.deb && \
     rm /tmp/turbovnc.deb && \
     ln -sf /opt/TurboVNC/bin/* /usr/local/bin/
@@ -221,13 +223,12 @@ RUN groupadd -f vglusers && usermod -aG vglusers ${USERNAME}
 COPY scripts/vnc /usr/local/bin/vnc
 RUN chmod a+rx /usr/local/bin/vnc
 
-# Switch back to user
-USER $username
-
 # =============================================================================
 # System Updates and Cleanup
 # =============================================================================
-RUN echo "cd /home/${USERNAME}/mola_ws" | sudo tee -a /home/${USERNAME}/.bash_profile
+RUN echo "cd /home/${USERNAME}/mola_ws" >> /home/${USERNAME}/.bash_profile
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    sudo apt-get update && sudo apt-get upgrade -y && sudo apt-get autoremove -y && sudo apt-get autoclean -y && sudo apt-get clean -y
+    apt-get update && apt-get upgrade -y && apt-get autoremove -y && apt-get autoclean -y && apt-get clean -y
+
+USER $username
